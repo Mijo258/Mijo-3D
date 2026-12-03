@@ -156,7 +156,7 @@ button {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   padding: 10px 14px;
   border-bottom: 1px solid var(--border);
@@ -668,6 +668,227 @@ select:disabled {
 
 .note-card p {
   margin: 0;
+}
+
+/* ------------------------------------------------------------
+   Photo reconstruction
+   ------------------------------------------------------------ */
+
+.photo-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+
+#photoCount {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.75rem;
+}
+
+#photoCount.needs-photos {
+  color: var(--accent);
+}
+
+#clearPhotosBtn {
+  flex: none;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.photo-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  transition: border-color 0.15s ease;
+}
+
+.photo-card:hover {
+  border-color: var(--border-strong);
+}
+
+.photo-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: #0b0d11;
+}
+
+.photo-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 0.62rem;
+  color: var(--text);
+  cursor: pointer;
+  place-items: center;
+  background: rgba(8, 10, 14, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  opacity: 0;
+  transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.photo-card:hover .photo-remove,
+.photo-remove:focus-visible {
+  opacity: 1;
+}
+
+.photo-remove:hover {
+  color: var(--danger);
+  background: rgba(248, 113, 113, 0.2);
+}
+
+.photo-error {
+  margin-top: 12px;
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+.photo-progress {
+  margin: 14px 0;
+  padding: 12px;
+  font-size: 0.78rem;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.photo-progress p {
+  margin: 0;
+}
+
+.photo-progress progress {
+  width: 100%;
+  height: 10px;
+  margin: 9px 0;
+  accent-color: var(--accent);
+}
+
+.photo-stages {
+  margin: 2px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+}
+
+.photo-stages li + li {
+  margin-top: 3px;
+}
+
+.photo-stages li[aria-current] {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.photo-stages .is-complete {
+  color: var(--text-soft);
+}
+
+#registeredPhotos:not(:empty) {
+  margin-top: 8px;
+}
+
+#dimensionEditor label {
+  font-size: 0.78rem;
+}
+
+.dimension-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(80px, 6.5rem);
+  align-items: center;
+  gap: 12px;
+}
+
+.dimension-number {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  color: var(--text);
+  font: 0.78rem var(--mono);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+#referenceLength {
+  display: block;
+  margin-top: 5px;
+}
+
+.photo-viewport {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: none;
+  pointer-events: none;
+}
+
+.reconstruction-active .photo-viewport {
+  display: block;
+}
+
+.reconstruction-active .sidebar-footer,
+.reconstruction-active #hud,
+.reconstruction-active #viewport > .view-toolbar,
+.reconstruction-active #viewportHint {
+  display: none;
+}
+
+.photo-viewport .view-toolbar {
+  pointer-events: auto;
+}
+
+.photo-viewport-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(calc(100% - 2rem), 24rem);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.photo-viewport-empty h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 2.3vw, 1.75rem);
+}
+
+.photo-viewport-empty p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.photo-viewport #photoViewportHint {
+  display: block;
+  max-width: calc(100% - 1.5rem);
+  text-align: center;
+  white-space: normal;
+}
+
+.photo-viewport:has(#photoViewportEmpty:not([hidden])) #photoViewportHint {
+  display: none;
+}
+
+#canvasHost canvas.is-picking {
+  cursor: crosshair;
+}
+
+#panel-photos button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 /* ------------------------------------------------------------
@@ -1374,6 +1595,12 @@ kbd {
     padding-left: 10px;
   }
 
+  .tab {
+    padding-right: 4px;
+    padding-left: 4px;
+    font-size: 0.72rem;
+  }
+
   .panel-scroll {
     padding: 14px 12px 22px;
   }
@@ -1452,6 +1679,10 @@ kbd {
 @media (hover: none) {
   .preset-card:hover {
     transform: none;
+  }
+
+  .photo-remove {
+    opacity: 1;
   }
 
   input[type="range"] {

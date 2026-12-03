@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { initReconstruction } from './src/app.js';
 
 /* ============================================================
    Constants & tiny helpers
@@ -11,6 +12,7 @@ const DEG = Math.PI / 180;
 const FULL_ACCEPT = '.stl,.obj,.ply,.glb,.gltf,.3mf,.fbx,.dae,.dxf,.dwg,.dwf,.step,.stp,.iges,.igs';
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
 const MAX_DXF_SEGMENTS = 450000;
+const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'avif', 'tif', 'tiff']);
 const UNIT_FACTORS = { mm: 1, cm: 10, in: 25.4 };
 const DXF_UNIT_SCALE = {
   0: 1,
@@ -31,6 +33,13 @@ const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selec
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const isSmallScreen = () => window.matchMedia('(max-width: 900px)').matches;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function isImageFile(file) {
+  if (!file) return false;
+  if ((file.type || '').startsWith('image/')) return true;
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  return IMAGE_EXTENSIONS.has(ext);
+}
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -154,6 +163,8 @@ try {
 
 const canvasHost = $('canvasHost');
 const viewportEl = $('viewport');
+let reconstruction;
+let reconstructionActive = false;
 
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(1, 1, false);
@@ -939,6 +950,10 @@ function setTab(name) {
   $$('.tab-panel').forEach((panel) => {
     panel.hidden = panel.id !== `panel-${name}`;
   });
+  reconstructionActive = name === 'photos';
+  document.querySelector('.app').classList.toggle('reconstruction-active', reconstructionActive);
+  controls.enabled = !reconstructionActive;
+  reconstruction?.activate(reconstructionActive);
 }
 
 function initDesignControls() {
@@ -1253,6 +1268,7 @@ function resize() {
 
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
+  reconstruction?.viewer.resize(width, height);
 }
 
 const resizeObserver = new ResizeObserver(resize);
@@ -1266,6 +1282,10 @@ const clock = new THREE.Clock();
 
 function animateFrame() {
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (reconstructionActive && reconstruction) {
+    reconstruction.viewer.render(renderer);
+    return;
+  }
   updateCameraTween(dt);
   controls.update();
   renderer.render(scene, camera);
@@ -2400,13 +2420,22 @@ async function handleFiles(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length) return;
 
+  const images = files.filter(isImageFile);
+  const others = files.filter((file) => !isImageFile(file));
+
+  if (images.length) {
+    await reconstruction.addFiles(images);
+  }
+
+  if (!others.length) return;
+
   if (isSmallScreen()) closeSidebar();
 
-  for (let i = 0; i < files.length; i++) {
-    const file = files[i];
+  for (let i = 0; i < others.length; i++) {
+    const file = others[i];
     const name = file.name || 'file';
 
-    showLoading(`Loading ${name}${files.length > 1 ? ` (${i + 1}/${files.length})` : ''}…`);
+    showLoading(`Loading ${name}${others.length > 1 ? ` (${i + 1}/${others.length})` : ''}…`);
 
     try {
       const result = await importFile(file);
@@ -2464,7 +2493,12 @@ function initDragAndDrop() {
     overlay.classList.remove('show');
 
     const files = event.dataTransfer?.files;
-    if (files && files.length) handleFiles(files);
+    if (!files?.length) return;
+    if (event.target instanceof Element && event.target.closest('#photoDropzone')) {
+      reconstruction.addFiles(Array.from(files));
+      return;
+    }
+    handleFiles(files);
   });
 }
 
@@ -2656,6 +2690,16 @@ function init() {
   initDesignControls();
   initViewControls();
   initImportControls();
+  reconstruction = initReconstruction({
+    canvas: renderer.domElement,
+    selectTab: () => {
+      setTab('photos');
+      openSidebar();
+    },
+    closeSidebar: () => { if (isSmallScreen()) closeSidebar(); },
+    openSidebar: () => { if (isSmallScreen()) openSidebar(); },
+    fullscreen: toggleFullscreen,
+  });
   initSidebar();
   initDialogs();
   initDragAndDrop();
@@ -2677,6 +2721,7 @@ function init() {
     const box = computeVisibleBox();
     if (box) frameBox(box, false, new THREE.Vector3(0.55, 0.38, 0.74));
   });
+
 }
 
 init();

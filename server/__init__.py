@@ -1,0 +1,1 @@
+"""Mijo studio server."""

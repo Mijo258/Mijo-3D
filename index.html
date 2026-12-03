@@ -5,18 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0e1014" />
   <title>Mijo 3D — Parametric Part Studio</title>
-  <meta name="description" content="Parametric lamp-shade and 3D part studio with live preview, part scaling, CAD import and print-ready STL export." />
+  <meta name="description" content="Parametric lamp-shade and 3D part studio with live preview, CAD import, photo-to-3D reconstruction, part scaling and print-ready STL export." />
 
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e1014'/%3E%3Cpath d='M20 22h24l-5 24H25z' fill='%23f5a524'/%3E%3Cpath d='M32 8v8M14 16l5 5M50 16l-5 5' stroke='%23ffd27a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
 
-  <link rel="preconnect" href="https://unpkg.com" crossorigin />
   <link rel="stylesheet" href="style.css" />
 
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
       }
     }
   </script>
@@ -43,6 +42,7 @@
       <nav class="tabs" role="tablist" aria-label="Control panels">
         <button type="button" class="tab is-active" role="tab" id="tab-design" data-tab="design" aria-selected="true" aria-controls="panel-design">Design</button>
         <button type="button" class="tab" role="tab" id="tab-import" data-tab="import" aria-selected="false" aria-controls="panel-import">Import</button>
+        <button type="button" class="tab" role="tab" id="tab-photos" data-tab="photos" aria-selected="false" aria-controls="panel-photos">Photos</button>
         <button type="button" class="tab" role="tab" id="tab-view" data-tab="view" aria-selected="false" aria-controls="panel-view">View</button>
       </nav>
 
@@ -220,6 +220,95 @@
           </div>
         </section>
 
+        <!-- ============================ PHOTOS ============================ -->
+        <section class="tab-panel" id="panel-photos" role="tabpanel" aria-labelledby="tab-photos" hidden>
+          <h2 class="section-title">Capture set</h2>
+          <button type="button" class="dropzone" id="photoDropzone" aria-describedby="photoCount">
+            <span class="dropzone-icon" aria-hidden="true">&#xff0b;</span>
+            <span class="dropzone-title">Drop photos or browse</span>
+            <span class="dropzone-sub">JPEG, PNG or WebP &middot; 12&ndash;60 distinct photos</span>
+          </button>
+          <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp,.jpeg,.jpg,.png,.webp" multiple hidden />
+          <div class="photo-toolbar">
+            <p id="photoCount" role="status" aria-live="polite">0/12 photos selected &middot; Need at least 12 more</p>
+            <button type="button" class="link-btn" id="clearPhotosBtn" hidden>Clear all</button>
+          </div>
+          <div class="photo-grid" id="photoGrid" hidden></div>
+          <p class="inline-hint">Keep the object still. Move the camera around it and take overlapping, sharp photos at different heights.</p>
+          <p class="photo-error" id="photoError" role="alert" hidden></p>
+          <div class="button-row">
+            <button type="button" class="btn primary" id="buildPhotosBtn" disabled>Reconstruct 3D Model</button>
+            <button type="button" class="btn secondary" id="resumeReconstruction" hidden>Check job again</button>
+          </div>
+
+          <div class="photo-progress" id="photoProgress" hidden>
+            <p id="photoProgressLabel" role="status"></p>
+            <progress id="photoProgressBar" aria-label="Reconstruction stages completed"></progress>
+            <ol id="photoStages" class="photo-stages"></ol>
+            <p id="registeredPhotos" class="inline-hint"></p>
+          </div>
+
+          <section id="dimensionEditor" aria-labelledby="dimensionHeading" hidden>
+            <h2 class="section-title" id="dimensionHeading">Model dimensions</h2>
+            <div class="control-group">
+              <label for="dimensionUnit">Measurement unit</label>
+              <select id="dimensionUnit">
+                <option value="cm">Centimeters</option>
+                <option value="in">Inches</option>
+              </select>
+            </div>
+            <form id="referenceForm">
+              <p class="inline-hint">Measure a straight span between two visible points on the physical object. Enter that length and select the same points on the model.</p>
+              <div class="control-group">
+                <label for="referenceLength">Measured span</label>
+                <input class="dimension-number" id="referenceLength" type="number" min="0.0001" max="100000" step="any" inputmode="decimal" required />
+              </div>
+              <div class="button-row">
+                <button id="pickReference" class="btn secondary" type="button">Select endpoints</button>
+                <button id="applyCalibration" class="btn primary" type="submit" disabled>Apply scale</button>
+              </div>
+              <p id="referenceStatus" class="inline-hint" role="status"></p>
+            </form>
+            <div id="dimensionFields" hidden>
+              <div class="control-group">
+                <div class="control-header">
+                  <label for="dimension-x">Width</label>
+                  <output id="dimension-readout-x" for="dimension-x dimension-value-x"></output>
+                </div>
+                <div class="dimension-inputs">
+                  <input type="range" id="dimension-x" min="0.1" max="5" step="0.001" value="1" />
+                  <input class="dimension-number" id="dimension-value-x" type="number" step="any" inputmode="decimal" aria-label="Width" />
+                </div>
+              </div>
+              <div class="control-group">
+                <div class="control-header">
+                  <label for="dimension-y">Height</label>
+                  <output id="dimension-readout-y" for="dimension-y dimension-value-y"></output>
+                </div>
+                <div class="dimension-inputs">
+                  <input type="range" id="dimension-y" min="0.1" max="5" step="0.001" value="1" />
+                  <input class="dimension-number" id="dimension-value-y" type="number" step="any" inputmode="decimal" aria-label="Height" />
+                </div>
+              </div>
+              <div class="control-group">
+                <div class="control-header">
+                  <label for="dimension-z">Depth</label>
+                  <output id="dimension-readout-z" for="dimension-z dimension-value-z"></output>
+                </div>
+                <div class="dimension-inputs">
+                  <input type="range" id="dimension-z" min="0.1" max="5" step="0.001" value="1" />
+                  <input class="dimension-number" id="dimension-value-z" type="number" step="any" inputmode="decimal" aria-label="Depth" />
+                </div>
+              </div>
+              <div class="button-row">
+                <button id="resetDimensions" class="btn secondary" type="button">Reset dimensions</button>
+                <button id="exportReconstruction" class="btn primary" type="button">Download GLB</button>
+              </div>
+            </div>
+            <button id="resetCalibration" class="link-btn" type="button" hidden>Recalibrate scale</button>
+          </section>
+        </section>
+
         <!-- ============================= VIEW ============================= -->
         <section class="tab-panel" id="panel-view" role="tabpanel" aria-labelledby="tab-view" hidden>
           <div class="section-title">Scene</div>
@@ -281,7 +370,7 @@
     </aside>
 
     <main id="viewport">
-      <div id="canvasHost" aria-hidden="true"></div>
+      <div id="canvasHost"></div>
       <div class="viewport-shade" aria-hidden="true"></div>
 
       <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="Open controls" aria-expanded="false" aria-controls="sidebar">☰</button>
@@ -299,13 +388,25 @@
         <button type="button" class="tool-btn" id="tbFull" title="Fullscreen" aria-label="Fullscreen">⛶</button>
       </div>
 
+      <section class="photo-viewport" aria-label="Reconstruction viewport">
+        <div class="photo-viewport-empty" id="photoViewportEmpty">
+          <h2>Photo reconstruction</h2>
+          <p>Your model will appear here after processing.</p>
+        </div>
+        <div class="view-toolbar" id="photoViewportActions" role="toolbar" aria-label="Reconstruction viewport actions" hidden>
+          <button type="button" class="tool-btn" id="photoFit" aria-label="Fit reconstructed model" title="Fit model (F)">&#x2922;</button>
+          <button type="button" class="tool-btn" id="photoFullscreen" aria-label="Toggle fullscreen" aria-pressed="false" title="Fullscreen">&#x26f6;</button>
+        </div>
+        <div class="viewport-hint" id="photoViewportHint" role="status">Drag to orbit &middot; scroll / pinch to zoom &middot; right-drag or two fingers to pan</div>
+      </section>
+
       <div class="viewport-hint" id="viewportHint">Drag to orbit · scroll / pinch to zoom · right-drag or two fingers to pan</div>
 
       <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
         <div class="drop-overlay-inner">
           <span class="drop-glyph" aria-hidden="true">⬇</span>
-          <strong>Drop CAD or mesh files</strong>
-          <span>STL · OBJ · PLY · GLB · 3MF · FBX · DAE · DXF · STEP · IGES</span>
+          <strong>Drop CAD, mesh or photo files</strong>
+          <span>STL · OBJ · PLY · GLB · 3MF · FBX · DAE · DXF · STEP · IGES · JPG / PNG photos</span>
         </div>
       </div>
 

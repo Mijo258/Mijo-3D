@@ -1,57 +1,13 @@
 # Mijo 3D — Parametric Part Studio
 
-A zero-build, browser-based 3D part studio for lamp shades and other printable parts.
-It renders a live parametric design, imports CAD/mesh files, scales each part, and exports a
-print-ready binary STL.
-
-Everything runs in the browser. There is no bundler, no backend, and no npm install required
-for normal use. Three.js is loaded from a CDN.
-
----
+Mijo 3D is a parametric part studio for lamp shades and other printable parts. It includes
+a CAD/mesh importer, a photo reconstruction workspace, and binary STL export for studio parts.
 
 ## 1. Run it
 
-The app uses ES modules and an import map, so it **must be served over HTTP**. Opening
-`index.html` by double-clicking (`file://`) will show a blank viewport because the browser
-blocks module imports from local files.
-
-### Windows (Python — usually already installed)
-
-Open PowerShell in this folder and run:
-
-```powershell
-cd C:\Users\Lenovo\random
-py -m http.server 8000
-```
-
-If `py` is not available:
-
-```powershell
-python -m http.server 8000
-```
-
-Then open **http://localhost:8000** in your browser. Press `Ctrl+C` in PowerShell to stop
-the server.
-
-### Alternatives (no Python)
-
-```powershell
-cd C:\Users\Lenovo\random
-npx --yes serve@14 .
-```
-
-or
-
-```powershell
-npx --yes http-server@14 -p 8000
-```
-
-The VS Code **Live Server** extension also works: right-click `index.html` → *Open with Live
-Server*.
-
-> Internet access is required on first load because Three.js and the optional file loaders
-> come from a CDN. See [Offline / self-hosting](#6-offline--self-hosting) if you need to run
-> without internet.
+Install the frontend with `npm ci` from the repository root. The app is served over HTTP
+by the Python studio server. Follow the [local setup and reconstruction guide](README_3D_RECONSTRUCTION.md)
+to install the server, add OpenMVS, and start the studio.
 
 ---
 
@@ -83,6 +39,12 @@ initialize correctly.
   uses file units (auto / mm / cm / inch).
 - 2D drawings can be laid flat on the print bed.
 
+### Photo reconstruction
+
+- Upload at least 12 distinct photos for local COLMAP and OpenMVS reconstruction.
+- Inspect the textured model and calibrate its scale from a known physical measurement.
+- Edit width, height, and depth independently in centimeters or inches and export a GLB.
+
 ### Viewport
 - Orbit, pan, zoom, damped camera, fit view, reset view, auto-rotate, fullscreen.
 - Wireframe, grid/print bed, soft shadows, and warm LED bulb preview toggles.
@@ -110,9 +72,10 @@ initialize correctly.
 | **DAE (Collada)** | Scene import | Embedded textures load; external files do not. |
 | **DXF** | 2D drawing | ASCII DXF entities are drawn as editable line geometry. Text, dimensions, hatches, and unsupported blocks are skipped. |
 | **STEP / IGES** | Solid/surface tessellation | Uses the OpenCascade WASM kernel, downloaded on first use (~10 MB). Internet required unless self-hosted. |
+| **JPG / PNG / WEBP** | Photo reconstruction | 12 distinct photos minimum, 60 maximum per capture. |
 | **DWG / DWF** | **Not parsed directly** | Proprietary binary. Convert once to DXF, then import the DXF. See below. |
 
-Files up to **200 MB** are accepted. Very dense DXF drawings are capped at 450,000 line
+CAD and mesh files up to **200 MB** are accepted. Very dense DXF drawings are capped at 450,000 line
 segments to keep the viewport responsive.
 
 ### DWG / DWF → DXF
@@ -124,10 +87,7 @@ A browser cannot safely parse proprietary DWG/DWF binary. Convert the file once:
 2. **Free ODA File Converter** —
    <https://www.opendesign.com/guestfiles/oda_file_converter>
    Select DWG/DWF input, DXF output, and convert.
-3. **LibreDWG command line** (where available):
-   ```powershell
-   dwg2dxf "your-part.dwg" -o "your-part.dxf"
-   ```
+3. **LibreDWG command line** (where available) uses `dwg2dxf "your-part.dwg" -o "your-part.dxf"`.
 
 A DXF is usually a 2D drawing. If you need a solid for printing, export **STL**, **STEP**, or
 **GLB** from your CAD tool instead.
@@ -138,8 +98,9 @@ A DXF is usually a 2D drawing. If you need a solid for printing, export **STL**,
 
 - **Design tab** — presets and all parametric sliders.
 - **Import tab** — add files, auto-fit, target size, units, per-part list.
+- **Photos tab** adds captures, shows reconstruction progress, and edits calibrated dimensions.
 - **View tab** — visibility, bulb, wireframe, grid, shadows, auto-rotate, camera, fullscreen.
-- **Drag and drop** CAD/mesh files anywhere on the viewport.
+- **Drag and drop** CAD/mesh files or photos anywhere on the viewport.
 - Keyboard: <kbd>F</kbd> fit · <kbd>G</kbd> grid · <kbd>R</kbd> reset view ·
   <kbd>W</kbd> wireframe · <kbd>?</kbd> format guide.
 
@@ -150,48 +111,9 @@ the recommended replacement format (for example, `.dxf` after a DWG warning).
 
 ## 6. Offline / self-hosting
 
-Normal operation needs no installation. To remove the CDN dependency, host Three.js
-locally:
-
-```powershell
-cd C:\Users\Lenovo\random
-npm init -y
-npm install three@0.160.0
-```
-
-Then change the import map in `index.html`:
-
-```json
-<script type="importmap">
-  {
-    "imports": {
-      "three": "./node_modules/three/build/three.module.js",
-      "three/addons/": "./node_modules/three/examples/jsm/"
-    }
-  }
-</script>
-```
-
-All mesh loaders are imported through `three/addons/`, so this also covers STL, OBJ, PLY,
-glTF, 3MF, FBX, and Collada.
-
-For offline STEP/IGES:
-
-```powershell
-npm install occt-import-js@0.0.23
-```
-
-Copy `node_modules\occt-import-js\dist\` into a folder such as `vendor\occt\`, then in
-`app.js` change the first OCCT base URL in `getOcct()` to:
-
-```js
-const bases = [
-  './vendor/occt/',
-  // ...
-];
-```
-
-Serve the folder over HTTP as described in section 1.
+The local server supplies Three.js from the installed npm dependency. Photo reconstruction
+runs on the host with COLMAP and OpenMVS, so the photo workflow works offline after installation.
+The optional STEP/IGES importer downloads its OpenCascade WASM kernel on demand.
 
 ---
 
@@ -212,9 +134,8 @@ Serve the folder over HTTP as described in section 1.
 
 ## 8. Files
 
-```
-index.html   markup, import map, UI structure
-style.css    responsive dark studio theme and mobile drawer
-app.js       Three.js scene, parametric geometry, importers, DXF parser, STL export
-README.md    this guide
-```
+- `index.html` and `style.css` contain the studio UI.
+- `app.js` contains the parametric studio, CAD importers, and STL export.
+- `src/app.js` handles the photo workflow and `src/viewer.js` renders and exports reconstructions.
+- `server/app.py` provides the job API and `server/pipeline.py` runs the reconstruction worker.
+- [README_3D_RECONSTRUCTION.md](README_3D_RECONSTRUCTION.md) covers setup, capture, calibration, and testing.

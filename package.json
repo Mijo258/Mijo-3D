@@ -1,13 +1,16 @@
 {
-  "name": "random",
+  "name": "mijo-render",
   "version": "1.0.0",
-  "description": "A zero-build, browser-based 3D part studio for lamp shades and other printable parts. It renders a live parametric design, imports CAD/mesh files, scales each part, and exports a print-ready binary STL.",
-  "main": "app.js",
+  "description": "Parametric CAD studio and photo-to-3D reconstruction viewer.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "check": "node --check app.js && node --check src/app.js && node --check src/viewer.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs"
+  "type": "module",
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "private": true
 }
